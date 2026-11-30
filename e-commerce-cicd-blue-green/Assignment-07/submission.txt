@@ -1,0 +1,4 @@
+Assignment 7 — AWS DevOps Project Submission
+
+Pipeline Name: e-com-pipeline
+CloudWatch Dashboard Name: e-com-monitoring-dashboard

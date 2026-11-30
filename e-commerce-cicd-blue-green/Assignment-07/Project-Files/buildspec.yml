@@ -1,0 +1,71 @@
+version: 0.2
+
+env:
+  variables:
+    AWS_REGION: ap-south-1
+    ECR_REPO: e-com-app
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+    commands:
+      - echo "Installing Terraform..."
+      - curl -fsSLo terraform.zip https://releases.hashicorp.com/terraform/1.10.5/terraform_1.10.5_linux_amd64.zip
+      - unzip -o terraform.zip
+      - install terraform /usr/local/bin/terraform
+      - echo "Installing Checkov..."
+      - pip3 install checkov
+      - echo "Installing Hadolint..."
+      - curl -fsSL -o /usr/local/bin/hadolint https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64
+      - chmod +x /usr/local/bin/hadolint
+      - echo "Installing Trivy..."
+      - |
+        cat > /etc/yum.repos.d/trivy.repo <<'EOF'
+        [trivy]
+        name=Trivy repository
+        baseurl=https://aquasecurity.github.io/trivy-repo/rpm/releases/$basearch/
+        gpgcheck=1
+        enabled=1
+        gpgkey=https://aquasecurity.github.io/trivy-repo/rpm/public.key
+        EOF
+      - yum -y install trivy
+
+  pre_build:
+    commands:
+      - echo "Running Terraform checks..."
+      - cd ecom-terraform && terraform fmt -check && terraform init -backend=false && terraform validate && cd ..
+      - echo "Running Checkov scan..."
+      - checkov -d ecom-terraform
+      - echo "Running Hadolint scan..."
+      - hadolint Dockerfile
+      - echo "Installing Node.js dependencies..."
+      - npm ci
+      - echo "Checking JavaScript syntax..."
+      - node --check server.js
+      - echo "Running npm security audit..."
+      - npm audit --audit-level=high
+      - echo "Logging in to Amazon ECR..."
+      - ACC=$(aws sts get-caller-identity --query Account --output text)
+      - REG=$ACC.dkr.ecr.$AWS_REGION.amazonaws.com
+      - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REG
+      - TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-7)
+
+  build:
+    commands:
+      - echo "Building Docker image..."
+      - docker build -t $REG/$ECR_REPO:$TAG .
+      - echo "Scanning Docker image with Trivy..."
+      - trivy image --exit-code 0 --severity HIGH,CRITICAL $REG/$ECR_REPO:$TAG
+
+  post_build:
+    commands:
+      - echo "Pushing image to ECR..."
+      - docker push $REG/$ECR_REPO:$TAG
+      - printf '{"ImageURI":"%s"}' $REG/$ECR_REPO:$TAG > imageDetail.json
+
+artifacts:
+  files:
+    - imageDetail.json
+    - taskdef.json
+    - appspec.yaml

@@ -1,0 +1,233 @@
+PROJECT HANDOVER
+Node.js E-Commerce Application
+Prepared by: Muhammad Haseeb Akhtar
+Mentor: Meysam Raza
+Main AWS Region: Asia Pacific (Mumbai) — ap-south-1
+Disaster Recovery Region: Asia Pacific (Singapore) — ap-southeast-1
+Project Repository: https://github.com/meysamraza/E-com-site
+
+1. OVERVIEW
+
+Application: Node.js, Express, and PostgreSQL e-commerce application.
+Main region: Mumbai (ap-south-1).
+Disaster recovery region: Singapore (ap-southeast-1).
+Application access: HTTP through the Application Load Balancer DNS name. No custom domain is configured.
+
+The project work covered the application infrastructure, container deployment, CI/CD pipeline, security checks, logging, monitoring, and notification configuration in AWS.
+
+2. ARCHITECTURE
+
+Mumbai VPC:
+Name: project-vpc
+VPC ID: vpc-04816e51d03ee1377
+VPC CIDR: I have not recorded the CIDR in my project notes; it should be checked in the VPC console.
+
+Architecture diagram: Include the actual architecture diagram file with the submission.
+
+Subnet layout, subnet CIDRs, NAT gateway names, and Availability Zone placement should be confirmed from the VPC console before handover. The assignment template specifies two public, two application-private, and two database-private subnets across two Availability Zones.
+
+VPC peering between Mumbai and Singapore: I have not verified a peering connection ID or its active status, so I am not listing one as completed.
+
+3. COMPONENTS
+
+Application Load Balancer:
+Name: e-com-alb
+DNS name: e-com-alb-1272247167.ap-south-1.elb.amazonaws.com
+Listeners: HTTP port 80 and test listener port 8080.
+
+Target groups:
+Blue: e-com-blue
+Green: e-com-green
+
+Amazon ECS:
+Cluster: e-com-cluster
+Service: e-com-service
+Task definition family: e-com-task
+Deployment type: Blue/green using AWS CodeDeploy.
+The service was configured with two desired tasks during the deployment verification. The current minimum and maximum capacity and CPU scaling target should be checked in the ECS service auto-scaling settings.
+
+Container registry:
+Amazon ECR repository: e-com-app
+
+Database:
+DB instance identifier: ecom-db
+Engine: PostgreSQL 15.19
+Instance class: db.t4g.micro
+Multi-AZ: No (Single-AZ)
+Database name: shop
+Endpoint: ecomdb.c9sm80yaoxp6.ap-south-1.rds.amazonaws.com
+
+Backups:
+The database backup retention was configured for 1 day. Copying automated backups to Singapore has not been verified.
+
+File uploads:
+Mumbai S3 bucket: ecom-uploads-mumbai-830955873996
+Singapore S3 bucket: ecom-uploads-singapore-830955873996
+
+I tested S3 cross-region replication using a test object. The object appeared in the Singapore bucket with REPLICA status, and the source object showed COMPLETED replication status.
+
+4. SECURITY
+
+Security groups used in the project include:
+- alb-sg
+- app-sg
+- e-com-ecs-instance-sg (sg-096b080de83ef6d44)
+
+An admin security group was also visible in AWS Config:
+- sg-094ee78869f1cc6de
+
+The exact current inbound and outbound rules should be checked in the EC2 Security Groups console before final handover.
+
+SSH access:
+The assignment required me to remove the temporary port 22 rule after testing and use AWS Systems Manager Session Manager for instance access. I must verify the final security group rules and confirm that the temporary port 22 ingress rule has been removed.
+
+Network ACL names, IDs, and rules: Check the VPC console for the current configuration.
+
+AWS WAF:
+A Web ACL and its rules have not been verified in my project records. I am not claiming WAF configuration as completed.
+
+IAM roles identified during the project:
+- ec2-ssm-role — used for Systems Manager access to EC2.
+- ecom-task-role — IAM task role for the ECS application.
+- CodeBuild, CodeDeploy, ECS task execution, and AWS Config service roles were also used or created; their exact role names and permissions should be checked in IAM.
+
+5. MONITORING
+
+CloudWatch log groups:
+- /ecs/e-com-task — application logs; retention configured for 7 days.
+- /aws/vpc/e-com-flow-logs — VPC Flow Logs destination; retention configured for 7 days.
+
+CloudTrail:
+The trail name and current status have not been verified in my project notes.
+
+VPC Flow Logs:
+Name: e-com-vpc-flow-logs
+VPC: project-vpc (vpc-04816e51d03ee1377)
+Traffic filter: All
+Aggregation interval: 1 minute
+CloudWatch Logs destination: /aws/vpc/e-com-flow-logs
+Status: Active.
+
+AWS Config:
+The configuration recorder was enabled with continuous recording.
+
+Managed rules:
+- restricted-ssh
+- s3-bucket-public-read-prohibited
+- rds-storage-encrypted
+- vpc-default-security-group-closed
+
+During my review, the S3 public-read and RDS storage-encryption rules showed COMPLIANT results. The restricted-ssh and default-security-group rules showed NON_COMPLIANT findings. These findings should be reviewed and addressed as appropriate.
+
+CloudWatch alarms configured:
+- e-com-alb-5xx-alarm
+- e-com-blue-unhealthy-hosts
+- e-com-green-unhealthy-hosts
+- e-com-ecs-cpu-high
+- e-com-rds-cpu-high
+- e-com-rds-low-storage
+
+The CloudWatch alarm list also showed ECS Auto Scaling target-tracking alarms.
+
+SNS notifications:
+Topic name: e-com-alerts
+Topic ARN: arn:aws:sns:ap-south-1:830955873996:e-com-alerts
+Email subscription: muhammadhaseebakhtar789@gmail.com
+Subscription status: Confirmed.
+
+I confirmed the SNS email subscription. A subscription confirmation email is not an alarm notification. If I use a manually published SNS test message, I will identify it as an SNS delivery test rather than claiming that a CloudWatch alarm triggered it.
+
+EventBridge:
+Rule name: e-com-config-noncompliant-alerts
+Event source: AWS Config compliance-change events where the new compliance type is NON_COMPLIANT.
+Target: SNS topic e-com-alerts.
+An end-to-end EventBridge notification test has not been confirmed.
+
+CloudWatch dashboard:
+Name: e-com-monitoring-dashboard
+The dashboard was created. During review, some widgets had incomplete metric coverage or showed no data, so the dashboard should be checked before handover.
+
+6. CI/CD
+
+Pipeline name: e-com-pipeline
+Source: GitHub
+Repository: https://github.com/meysamraza/E-com-site
+Branch: main
+Build project: ecom-build
+
+The latest recorded successful pipeline execution was:
+Execution ID: 7724096c
+Source commit: 9cfe859a — "Keep Trivy scan informational"
+Status: Succeeded
+Date: 28 November 2026
+
+Build and security checks configured in the build process:
+- Terraform formatting, initialization, and validation.
+- Checkov infrastructure-as-code scanning.
+- Hadolint Dockerfile linting.
+- Node.js syntax validation.
+- npm audit.
+- Trivy container image scanning.
+- Docker image build and push to Amazon ECR.
+
+Trivy was configured with --exit-code 0. This means Trivy findings were informational and did not fail the build.
+
+Deployment:
+The application uses ECS blue/green deployment through AWS CodeDeploy. A successful deployment was recorded with deployment ID d-RABL5H6XL.
+
+Manual production approval:
+I have not verified a manual approval action in the pipeline, so I am not claiming that production approval is enabled.
+
+7. DISASTER RECOVERY
+
+The project includes a Singapore S3 bucket and a tested S3 replication configuration for the test object.
+
+A complete production application stack failover to Singapore has not been verified. Database backup copying to Singapore has also not been verified.
+
+Last full regional failover test: Not completed / not recorded.
+Test result: No successful full regional failover test is being claimed.
+
+The database restore and regional failover procedures should be documented and tested before this environment is treated as fully disaster-recovery ready.
+
+8. RUNBOOKS
+
+The handover format requests the following operational runbooks:
+
+- RB-01 — Deploy a new application version.
+- RB-02 — Roll back a deployment.
+- RB-03 — Scale the application service.
+- RB-04 — Troubleshoot application downtime or HTTP 503 responses from the ALB.
+- RB-05 — Restore the database from a snapshot.
+- RB-06 — Fail over to the Singapore region.
+- RB-07 — Handle an AWS Config or security alert.
+
+These procedures should be included as separate runbook documents if they have been written. I am not marking them as tested unless I have completed and recorded the tests.
+
+9. KNOWN ISSUES
+
+- AWS Config showed NON_COMPLIANT findings for restricted-ssh and vpc-default-security-group-closed during the review. The affected resources need to be reviewed and remediated where appropriate.
+- The restricted-ssh finding identified an admin security group in the recorded evaluation. I am not claiming that AWS Config flagged the application security group.
+- Some CloudWatch dashboard widgets had incomplete metric coverage or showed no data during review.
+- Trivy findings were informational because the build command used --exit-code 0.
+- A full application failover to Singapore and database backup copying to Singapore have not been verified.
+- The final security group configuration must be checked to confirm that the temporary port 22 rule was removed after testing.
+
+10. HANDOVER CHECKLIST
+
+[ ] Architecture diagram is included.
+[ ] AWS resource names, IDs, CIDRs, and configuration details have been checked.
+[ ] All required runbooks have been written and tested.
+[✓] SNS email subscription is confirmed.
+[ ] Actual alert notification test email has been received and saved as evidence.
+[✓] CI/CD pipeline has completed successfully.
+[ ] Disaster recovery failover test has been completed.
+[ ] Temporary test resources have been deleted.
+[ ] Temporary port 22 ingress has been removed.
+[ ] Access permissions and user list have been reviewed.
+
+11. CONTACTS
+
+Prepared by: Muhammad Haseeb Akhtar
+Mentor: Meysam Raza
+
+END OF HANDOVER
