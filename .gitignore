@@ -1,0 +1,6 @@
+.DS_Store
+__MACOSX/
+*.pem
+.env
+.env.*
+!.env.example
