@@ -1,0 +1,23 @@
+Assignment 6 – CI/CD Pipeline with Blue/Green Deployment
+
+Student: Muhammad Haseeb Akhtar
+
+AWS Region: ap-south-1 (Mumbai)
+
+Application Load Balancer DNS:
+e-com-alb-1272247167.ap-south-1.elb.amazonaws.com
+
+GitHub Repository:
+https://github.com/SkyInfra/E-com-site
+
+CodePipeline Name:
+e-com-pipeline
+
+CodeDeploy Application:
+e-com-app-deploy
+
+CodeDeploy Deployment Group:
+e-com-blue-green-dg
+
+Google Drive Submission Folder:
+https://drive.google.com/drive/folders/1KpPgCOnsoHIKxbgfz06_FebKjqN1JL9c?usp=sharing

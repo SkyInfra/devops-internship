@@ -1,0 +1,69 @@
+{
+  "family": "e-com-task",
+  "networkMode": "bridge",
+  "requiresCompatibilities": [
+    "EC2"
+  ],
+  "cpu": "512",
+  "memory": "700",
+  "executionRoleArn": "arn:aws:iam::830955873996:role/Ecom-Task-Execution-Role",
+  "containerDefinitions": [
+    {
+      "name": "app",
+      "image": "<IMAGE1_NAME>",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 3000,
+          "hostPort": 0,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {
+          "name": "PORT",
+          "value": "3000"
+        },
+        {
+          "name": "DB_HOST",
+          "value": "ecomdb.c9sm80yaoxp6.ap-south-1.rds.amazonaws.com"
+        },
+        {
+          "name": "DB_PORT",
+          "value": "5432"
+        },
+        {
+          "name": "DB_NAME",
+          "value": "shop"
+        },
+        {
+          "name": "DB_USER",
+          "value": "ecomadmin"
+        },
+        {
+          "name": "S3_BUCKET",
+          "value": "ecom-uploads-mumbai-830955873996"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "DB_PASSWORD",
+          "valueFrom": "arn:aws:ssm:ap-south-1:830955873996:parameter/ecom/prod/db-password"
+        },
+        {
+          "name": "JWT_SECRET",
+          "valueFrom": "arn:aws:ssm:ap-south-1:830955873996:parameter/ecom/prod/jwt-secret"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/e-com-task",
+          "awslogs-region": "ap-south-1",
+          "awslogs-stream-prefix": "app"
+        }
+      }
+    }
+  ],
+  "taskRoleArn": "arn:aws:iam::830955873996:role/ecom-task-role"
+}
